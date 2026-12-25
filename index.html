@@ -16,11 +16,11 @@ button{cursor:pointer}input{min-width:150px}
 #leg{position:fixed;left:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));background:var(--panel);border:1px solid var(--bd);border-radius:8px;padding:6px 10px;z-index:5;display:flex;gap:10px;flex-wrap:wrap;max-width:calc(100% - 16px)}
 .sw{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
 #pn{position:fixed;right:8px;top:calc(52px + env(safe-area-inset-top,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px));width:300px;max-width:calc(100% - 16px);overflow:auto;background:var(--panel);border:1px solid var(--bd);border-radius:10px;padding:12px;z-index:8;display:none;backdrop-filter:blur(6px)}
-#pn img{width:100%;border-radius:8px;display:block;margin:0 auto 10px}
+#pn img{width:100%;height:auto;aspect-ratio:384/600;background:var(--bd);border-radius:8px;display:block;margin:0 auto 10px}
 #pn img{cursor:zoom-in}
 #lb{position:fixed;inset:0;z-index:30;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:28px;box-sizing:border-box;background:#000000d9;backdrop-filter:blur(6px);cursor:zoom-out}
 #lb.open{display:flex}
-#lb img{display:block;max-width:min(92vw,900px);max-height:calc(100vh - 110px);width:auto;height:auto;border-radius:12px;box-shadow:0 20px 60px #000a}
+#lb img{display:block;height:min(600px,calc(100vh - 110px),143.75vw);width:auto;aspect-ratio:384/600;background:#2a2a2a;border-radius:12px;box-shadow:0 20px 60px #000a}
 #lb div{color:#eeeeec;font-size:15px}
 #pn h3{margin:0 0 2px;font-size:16px}#pn .m{color:var(--mut);font-size:12px;margin-bottom:8px}
 #pn h4{margin:12px 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
@@ -4092,7 +4092,15 @@ function sharpen(img,id,n=0){img.dataset.card=id;if(n>=HD.length)return;
   const src=HD[n]+encodeURIComponent(id)+'.png',hi=new Image();
   hi.onload=()=>{if(img.dataset.card===id)img.src=src};
   hi.onerror=()=>{if(img.dataset.card===id)sharpen(img,id,n+1)};hi.src=src}
-function openCard(t){const l=document.getElementById('lb'),i=l.querySelector('img');i.src=IMG[t.id];i.alt=t.name+' card';
+// Preload card art near the cursor; PRE remembers what has already been requested.
+const PRE=new Map();
+function preload(id){if(PRE.has(id)||!IMG[id])return;const i=new Image();i.onerror=()=>PRE.delete(id);i.src=IMG[id];PRE.set(id,i)}
+const NEAR=250,MAXNEAR=20;let preFrame=0;
+svg.on('mousemove.preload',e=>{const x=e.clientX,y=e.clientY;if(preFrame)return;preFrame=requestAnimationFrame(()=>{preFrame=0;
+  const box=svg.node().getBoundingClientRect(),z=d3.zoomTransform(svg.node()),near=[];
+  gn.selectAll('g.nd').each(d=>{if(d.data.t!=='card')return;const[px,py]=z.apply([d.y,d.x]),dist=Math.hypot(px+box.left-x,py+box.top-y);if(dist<NEAR)near.push([dist,d.data.id])});
+  near.sort((a,b)=>a[0]-b[0]).slice(0,MAXNEAR).forEach(n=>preload(n[1]))})});
+function openCard(t){const l=document.getElementById('lb'),old=l.querySelector('img'),i=old.cloneNode();i.removeAttribute('src');old.replaceWith(i);i.src=IMG[t.id];i.alt=t.name+' card';
   l.querySelector('div').textContent=t.name;sharpen(i,t.id);l.classList.add('open')}
 function closeCard(){document.getElementById('lb').classList.remove('open')}
 d3.select('#lb').on('click',closeCard);

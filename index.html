@@ -17,6 +17,11 @@ button{cursor:pointer}input{min-width:150px}
 .sw{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
 #pn{position:fixed;right:8px;top:calc(52px + env(safe-area-inset-top,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px));width:300px;max-width:calc(100% - 16px);overflow:auto;background:var(--panel);border:1px solid var(--bd);border-radius:10px;padding:12px;z-index:8;display:none;backdrop-filter:blur(6px)}
 #pn img{width:100%;border-radius:8px;display:block;margin:0 auto 10px}
+#pn img{cursor:zoom-in}
+#lb{position:fixed;inset:0;z-index:30;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:28px;box-sizing:border-box;background:#000000d9;backdrop-filter:blur(6px);cursor:zoom-out}
+#lb.open{display:flex}
+#lb img{display:block;max-width:min(92vw,900px);max-height:calc(100vh - 110px);width:auto;height:auto;border-radius:12px;box-shadow:0 20px 60px #000a}
+#lb div{color:#eeeeec;font-size:15px}
 #pn h3{margin:0 0 2px;font-size:16px}#pn .m{color:var(--mut);font-size:12px;margin-bottom:8px}
 #pn h4{margin:12px 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
 #pn ul{margin:0;padding-left:18px}#pn li{margin-bottom:4px}
@@ -54,7 +59,7 @@ svg{width:100%;height:100%;display:block;cursor:grab}
 </head>
 <body>
 <div id="bar"><input id="q" type="search" placeholder="Search cards…"><button id="ea">Expand all</button><button id="ca">Collapse to classes</button><button id="fit">Fit view</button><button id="imp-open">Import my cards</button><button id="ownonly" style="display:none">Owned only</button><button id="dimbtn" style="display:none">Dim unowned</button><button id="clrown" style="display:none">Clear import</button><span id="owninfo"></span><button id="pv" title="Previous match" style="display:none">‹</button><button id="nx" title="Next match (Enter)" style="display:none">›</button><span id="info"></span></div>
-<div id="pn"></div><div id="imp"><div class="box"><h3>Import exported cards</h3><p>In game run <b>/exportcards</b>, click <b>[Click to copy export]</b>, then paste it below. You can also load the saved .json file from the server’s <b>exoduscards_exports</b> folder.</p><textarea id="ta" spellcheck="false" placeholder='{"format":"exoduscards-export", "cards":[…]}'></textarea><div class="row"><input type="file" id="fl" accept=".json,.txt,application/json,text/plain"><span id="imsg"></span><span class="sp"></span><button id="icancel">Cancel</button><button id="iload">Show my cards</button></div></div></div><div id="leg"></div><div id="tip"></div>
+<div id="pn"></div><div id="imp"><div class="box"><h3>Import exported cards</h3><p>In game run <b>/exportcards</b>, click <b>[Click to copy export]</b>, then paste it below. You can also load the saved .json file from the server’s <b>exoduscards_exports</b> folder.</p><textarea id="ta" spellcheck="false" placeholder='{"format":"exoduscards-export", "cards":[…]}'></textarea><div class="row"><input type="file" id="fl" accept=".json,.txt,application/json,text/plain"><span id="imsg"></span><span class="sp"></span><button id="icancel">Cancel</button><button id="iload">Show my cards</button></div></div></div><div id="lb" role="dialog" aria-modal="true" aria-label="Card preview"><img alt=""><div></div></div><div id="leg"></div><div id="tip"></div>
 <svg id="s"></svg>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
 <script>
@@ -4081,6 +4086,16 @@ function draw(fitIt){
   if(fitIt)fit();
 }
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;')}
+// Full-size card art (384x600): tries the local cards folder, then the website. The embedded IMG thumbnails (190x297) show while it loads, or if both fail.
+const HD=['cards/','https://mrkinglouis.github.io/exodus-cards/cards/'];
+function sharpen(img,id,n=0){img.dataset.card=id;if(n>=HD.length)return;
+  const src=HD[n]+encodeURIComponent(id)+'.png',hi=new Image();
+  hi.onload=()=>{if(img.dataset.card===id)img.src=src};
+  hi.onerror=()=>{if(img.dataset.card===id)sharpen(img,id,n+1)};hi.src=src}
+function openCard(t){const l=document.getElementById('lb'),i=l.querySelector('img');i.src=IMG[t.id];i.alt=t.name+' card';
+  l.querySelector('div').textContent=t.name;sharpen(i,t.id);l.classList.add('open')}
+function closeCard(){document.getElementById('lb').classList.remove('open')}
+d3.select('#lb').on('click',closeCard);
 function panel(t){const p=d3.select('#pn'),c=CODE[t.id]||{st:'',c:[]},im=IMG[t.id];
   let h='<button class="x" aria-label="Close">×</button>'+(im?`<img src="${im}" alt="${esc(t.name)} card">`:'<div class="m">No card texture exists for this card in the zip.</div>');
   h+=`<h3>${esc(t.name)}</h3><div class="m" style="color:${RC[t.r]}">${t.r}</div>`;
@@ -4089,7 +4104,8 @@ function panel(t){const p=d3.select('#pn'),c=CODE[t.id]||{st:'',c:[]},im=IMG[t.i
   h+=`<h4>Card text</h4><div>${esc(t.d)}</div><h4>What the code does</h4><div class="m">${esc(c.st)}</div><ul>${c.c.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`;
   const sp=SPEC[t.id]||[];if(sp.length)h+='<h4>Specs</h4><table class="sp">'+sp.map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join('')+'</table>';
   if(t.x)h+='<h4>Exclusive</h4><div>Cannot be held together with its linked card.</div>';if(t.m)h+=`<h4>Also requires</h4><div>${esc(t.m.join(', '))}</div>`;
-  p.html(h).style('display','block');p.select('.x').on('click',()=>p.style('display','none'));p.node().scrollTop=0}
+  p.html(h).style('display','block');p.select('.x').on('click',()=>p.style('display','none'));p.node().scrollTop=0;
+  if(im){const i=p.select('img');sharpen(i.node(),t.id);i.on('click',()=>openCard(t))}}
 function clsColT(d){return d.data.col}
 function tip(e,d){const t=d.data,el=d3.select('#tip');if(t.t!=='card'){el.style('display','none');return}
   let h=`<b>${t.name}</b><small>${t.r}${t.f?' · '+t.f.join(' · '):''}</small><div>${t.d.replace(/</g,'&lt;')}</div>`;
@@ -4140,7 +4156,7 @@ d3.select('#fl').on('change',function(){const f=this.files[0];if(!f)return;const
 d3.select('#ownonly').on('click',ownedOnly);
 d3.select('#dimbtn').on('click',function(){DIM=!DIM;d3.select(this).text(DIM?'Show unowned':'Dim unowned');draw()});
 d3.select('#clrown').on('click',()=>{OWN=new Set();DIS=new Set();GOLD=new Set();DIM=false;d3.select('#dimbtn').text('Dim unowned');d3.select('#owninfo').text('').attr('title','');d3.selectAll('#ownonly,#dimbtn,#clrown').style('display','none');draw()});
-addEventListener('keydown',e=>{if(e.key==='Escape')closeImp()});
+addEventListener('keydown',e=>{if(e.key==='Escape'){closeImp();closeCard()}});
 d3.select('#leg').html(Object.entries(RC).map(([k,v])=>`<span><i class="sw" style="background:${v}"></i>${k}</span>`).join('')+
  '<span style="color:#c0392b">- - mutually exclusive</span><span style="color:#2a7fb8">· · extra prerequisite</span><span>▸ collapsed, click to open</span><span style="color:var(--gold)">★ owned · gold path = route from the start</span>');
 draw(true);addEventListener('resize',()=>{});
